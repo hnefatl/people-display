@@ -1,4 +1,9 @@
-use std::{collections::HashMap, string::ToString};
+use std::{
+    collections::{HashMap, HashSet},
+    string::ToString,
+};
+
+use log::warn;
 
 // Re-export the types for convenience.
 pub use crate::homeassistant_types::*;
@@ -116,48 +121,33 @@ pub async fn get_snapshot(client: &Client, person_ids: &Vec<PersonId>) -> Result
     // A naive not-very-async implementation. This could be significantly parallelised, but using e.g.
     // tokio::task::JoinSet requires fiddling with lifetimes and moved data.
 
+    let mut relevant_zone_ids = HashSet::new();
     let mut people = HashMap::new();
+    log::debug!("All people ids: {person_ids:?}");
     for person_id in person_ids {
-        let person = client.get_entity::<Person>(person_id).await?;
+        let mut person = client.get_entity::<Person>(person_id).await?;
+        // https://www.home-assistant.io/integrations/device_tracker/#zones
+        // The first zone in `in_zones` is the smallest zone containing the person.
+        if let Some(AttributeValue::List(in_zones)) = person.attributes.get("in_zones")
+            && let [AttributeValue::String(smallest_zone), ..] = in_zones.as_slice()
+            && let Ok(smallest_zone_id) = EntityIdImpl::new(smallest_zone)
+        {
+            person.zone_id = Some(smallest_zone_id.clone());
+            relevant_zone_ids.insert(smallest_zone_id);
+        } else {
+            warn!("Missing `in_zones` on person {person_id}");
+        };
         people.insert(person_id, person);
     }
 
     let mut zones = std::collections::HashMap::new();
     let zone_ids = client.get_zone_ids().await?;
-    log::trace!("All zone ids: {zone_ids:?}");
+    log::debug!("All zone ids: {zone_ids:?}");
     for zone_id in zone_ids {
+        if !relevant_zone_ids.contains(&zone_id) {
+            continue;
+        }
         let zone = client.get_entity::<Zone>(&zone_id).await?;
-
-        // If there's no people in this zone, then we don't need to transmit any data about it.
-        let Some(AttributeValue::List(contained_people_ids)) = zone.attributes.get("persons")
-        else {
-            continue;
-        };
-        if contained_people_ids.is_empty() {
-            continue;
-        }
-        log::trace!(
-            "Zone {} contains people {:?}",
-            zone.id,
-            contained_people_ids
-        );
-
-        // Link any people in this zone.
-        for contained_person_id in contained_people_ids {
-            let AttributeValue::String(id) = contained_person_id else {
-                log::warn!(
-                    "Got a non-string person ID in zone {}: {:?}",
-                    &zone_id,
-                    &contained_person_id
-                );
-                continue;
-            };
-            let person_id = PersonId::new(id).map_err(Error::InvalidData)?;
-            if let Some(person) = people.get_mut(&person_id) {
-                person.zone_id = Some(zone_id.clone());
-            }
-        }
-
         zones.insert(zone_id, zone);
     }
 

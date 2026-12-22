@@ -80,7 +80,7 @@ pub struct Person {
     #[serde(rename = "state")]
     pub zone_friendly_name: String,
 
-    /// The ID of the zone the perso n is in. This can't be gleaned from the entity state,
+    /// The ID of the zone the person is in. This can't be gleaned from the entity state,
     /// it should be filled in by looking at the zone entities (which include person IDs).
     #[serde(skip)]
     pub zone_id: Option<ZoneId>,
