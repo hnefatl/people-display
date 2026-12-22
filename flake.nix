@@ -27,7 +27,7 @@
       toolchain =
         (pkgs.rustChannelOf {
           rustToolchain = ./rust-toolchain.toml;
-          sha256 = "sha256-27Fpm3bG8ax9gh0qzwqg1ef3Y/HDX73DplSkJUzmCyc=";
+          sha256 = "sha256-9Alz7xA0ix2/fkXdzESZrX4Vuf44OkzfXAM89Tp8xvA=";
         }).rust;
 
       naersk' = pkgs.callPackage naersk {

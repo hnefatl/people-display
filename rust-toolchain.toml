@@ -1,6 +1,6 @@
 # We're using unstable features, so need nightly.
 [toolchain]
-# https://releases.rs/docs/1.93.0/
+## https://releases.rs/docs/1.102.0/
 channel = "nightly"
-date = "2025-12-05"
+date = "2026-12-18"
 profile = "minimal"
