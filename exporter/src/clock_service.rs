@@ -113,7 +113,7 @@ impl ClockService for ClockServer {
         &self,
         _: tonic::Request<GetPeopleLocationsRequest>,
     ) -> tonic::Result<tonic::Response<GetPeopleLocationsResponse>> {
-        log::info!("Got request");
+        log::debug!("Got request");
         let maybe_client = homeassistant::Client::new(
             &self.homeassistant_connection_config.access_token,
             &self.homeassistant_connection_config.endpoint,
@@ -121,10 +121,11 @@ impl ClockService for ClockServer {
         match maybe_client {
             Ok(client) => match homeassistant::get_snapshot(&client, &self.person_ids).await {
                 Ok(snapshot) => {
-                    log::info!("Got snapshot: {snapshot:?}");
+                    log::debug!("Got snapshot: {snapshot:?}");
 
                     let response = self.snapshot_to_response(&client, snapshot).await;
-                    log::info!("Responding with: {response:?}");
+                    let redacted = redact_response(response.clone());
+                    log::debug!("Responding with (redacted): {redacted:?}");
                     Ok(tonic::Response::new(response))
                 }
                 Err(e) => {
@@ -139,4 +140,14 @@ impl ClockService for ClockServer {
             }
         }
     }
+}
+
+fn redact_response(mut response: GetPeopleLocationsResponse) -> GetPeopleLocationsResponse {
+    for zone in &mut response.zones {
+        zone.photo_data = None;
+    }
+    for person in &mut response.people {
+        person.photo_data = None;
+    }
+    response
 }
