@@ -121,10 +121,10 @@ impl ClockService for ClockServer {
         match maybe_client {
             Ok(client) => match homeassistant::get_snapshot(&client, &self.person_ids).await {
                 Ok(snapshot) => {
-                    log::trace!("Got snapshot: {snapshot:?}");
+                    log::info!("Got snapshot: {snapshot:?}");
 
                     let response = self.snapshot_to_response(&client, snapshot).await;
-                    log::trace!("Responding with: {response:?}");
+                    log::info!("Responding with: {response:?}");
                     Ok(tonic::Response::new(response))
                 }
                 Err(e) => {
